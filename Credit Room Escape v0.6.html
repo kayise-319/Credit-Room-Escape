@@ -11,7 +11,13 @@
 :root[data-theme="dark"]{--bg:#1c1b19;--fg:#eee;--card:#2a2926;--bd:#47443d;--ac:#e0646b}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Noto Sans TC",sans-serif;display:flex;justify-content:center}
-#app{width:100%;max-width:840px;padding:12px}
+/* 自動尺寸：寬度跟著視窗寬，也不會高過視窗；--chrome = 標題＋狀態列＋邊距的高度 */
+:root{--chrome:240px;-webkit-text-size-adjust:100%}
+#app{width:100%;max-width:min(1100px, calc((100vh - var(--chrome)) * 16 / 9));padding:12px}
+@supports (height:100dvh){#app{max-width:min(1100px, calc((100dvh - var(--chrome)) * 16 / 9))}}
+@media (max-height:500px){:root{--chrome:56px}h1{display:none}#app{padding:6px 12px}#dlg{font-size:13px;padding:8px 10px}#opts{margin-top:6px}#opts button{padding:4px 10px}}
+@media (max-width:600px){#app{max-width:none;padding:8px}h1{font-size:16px}#hud{font-size:12px}}
+.spot,button{touch-action:manipulation}
 h1{font-size:18px;margin:4px 0}
 #hud{display:flex;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap}
 #stage{position:relative;width:100%;aspect-ratio:16/9;border:2px solid var(--bd);border-radius:12px;overflow:hidden;margin:8px 0}
