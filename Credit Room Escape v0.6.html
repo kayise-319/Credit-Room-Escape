@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&display=swap">
+<title>社管大樓密室逃脫</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#222;--card:#fff;--bd:#c9c2b0;--ac:#a4272f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1b19;--fg:#eee;--card:#2a2926;--bd:#47443d;--ac:#e0646b}}
+:root[data-theme="dark"]{--bg:#1c1b19;--fg:#eee;--card:#2a2926;--bd:#47443d;--ac:#e0646b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Noto Sans TC",sans-serif;display:flex;justify-content:center}
+#app{width:100%;max-width:840px;padding:12px}
+h1{font-size:18px;margin:4px 0}
+#hud{display:flex;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap}
+#stage{position:relative;width:100%;aspect-ratio:16/9;border:2px solid var(--bd);border-radius:12px;overflow:hidden;margin:8px 0}
+.layer{position:absolute;inset:0;pointer-events:none}
+.layer.bg{z-index:0;background-size:cover;background-position:center;background-repeat:no-repeat}
+.layer.dim{z-index:1;background:#000}
+.layer.fg{z-index:3;background-size:cover;background-position:center}
+.spot{z-index:2;position:absolute;transform:translate(-50%,-50%);background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:6px 8px;cursor:pointer;font-size:13px;text-align:center}
+.spot:hover{border-color:var(--ac)}
+.spot b{display:block;font-size:26px;font-weight:400}
+#dlg{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;min-height:110px}
+#opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button,input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 12px}
+button{cursor:pointer}button:hover{border-color:var(--ac)}
+#pop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:20}
+#pop.show{display:flex}
+#pop>div{background:var(--card);color:var(--fg);border:2px solid var(--ac);border-radius:12px;padding:16px 20px;max-width:80%;text-align:center}
+#pop p{margin:0 0 12px}
+/* 隱形熱點：平常看不到，滑鼠移上去才顯示外框和名稱 */
+.spot.hit{background:transparent;border:2px solid transparent;border-radius:6px;padding:0;display:flex;align-items:flex-end;justify-content:center}
+.spot.hit span{opacity:0;background:rgba(20,24,32,.8);color:#fff;border-radius:999px;padding:3px 10px;font-size:13px;margin-bottom:8px;white-space:nowrap;transition:opacity .2s}
+.spot.hit:hover{border-color:rgba(255,255,255,.85);background:rgba(255,255,255,.08)}
+.spot.hit:hover span{opacity:1}
+/* 角色圖：去背 PNG 當按鈕，滑鼠靠近才發光並顯示提示 */
+.spot.char{background:none;border:0;padding:0;border-radius:0;transform:translate(-50%,-100%)}
+.spot.char img{display:block;width:100%;height:auto;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35));transition:filter .2s}
+.spot.char:hover img{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 3px var(--ac))}
+.spot.char span{position:absolute;left:50%;top:-6px;transform:translate(-50%,-100%);background:rgba(20,24,32,.8);color:#fff;border-radius:999px;padding:3px 10px;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+.spot.char:hover span{opacity:1}
+/* 白板放大畫面 */
+#zoom{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:30;cursor:pointer}
+#zoom.show{display:flex}
+#zoom.show .wb{animation:wbIn .25s ease-out}
+.wb{position:relative;width:min(90vw,760px);aspect-ratio:16/10;background:linear-gradient(135deg,#fdfdfb 0%,#eef0f2 60%,#fafafa 100%);border:14px solid #b8bec6;border-radius:6px;box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 0 30px rgba(0,0,0,.06);padding:5% 7%;display:flex;flex-direction:column;justify-content:center;gap:.4em;font-family:"LXGW WenKai TC","DFKai-SB","BiauKai","KaiTi",cursive}
+.wb::after{content:"";position:absolute;left:10%;right:10%;bottom:-26px;height:10px;background:#9aa1aa;border-radius:3px}
+.wb .ln{font-size:clamp(20px,3.6vw,34px);line-height:1.35}
+.wb .ln:nth-child(odd){transform:rotate(-1deg)}
+.wb .ln:nth-child(even){transform:rotate(.8deg)}
+.wb .blue{color:#1f4fa8}.wb .red{color:#c22d2d}.wb .black{color:#222}
+.zhint{color:#fff;margin-top:36px;font-size:14px;opacity:.8}
+@keyframes wbIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#zoom.show .wb{animation:none}},
+/* 對話框：跟著 NPC / 物品跳出 */
+#view{position:relative}
+#dlg{min-height:0}
+#dlg[hidden]{display:none}
+#dlg.bubble,#dlg.sys,#dlg.wide{position:absolute;z-index:10;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#dlg.bubble{width:min(44%,360px);transform:translateY(-50%)}
+#dlg.sys{left:50%;bottom:6%;transform:translateX(-50%);width:min(80%,560px)}
+#dlg.wide{left:50%;top:50%;transform:translate(-50%,-50%);width:min(86%,640px)}
+#dlg.bubble::before{content:"";position:absolute;top:50%;width:14px;height:14px;background:var(--card);border:1px solid var(--bd);transform:translateY(-50%) rotate(45deg)}
+#dlg.bubble[data-side=l]::before{left:-8px;border-top:0;border-right:0}
+#dlg.bubble[data-side=r]::before{right:-8px;border-bottom:0;border-left:0}
+#dlg.sys{position:static;transform:none;width:auto;box-shadow:none}
+@media (max-width:600px){#dlg.bubble,#dlg.sys,#dlg.wide{position:static;transform:none;width:auto;box-shadow:none}#dlg.bubble::before{display:none}}
+/* 狀態列：字母格＋背包格 */
+#hud{align-items:center}
+#inv{display:flex;gap:18px;flex-wrap:wrap}
+.grp{display:flex;align-items:center;gap:8px}
+.cap{font-size:12px;opacity:.75}
+.slots{display:flex;gap:6px}
+.slot{position:relative;width:44px;height:44px;display:grid;place-items:center;background:var(--card);border:1px solid var(--bd);border-radius:8px;box-shadow:inset 0 1px 3px rgba(0,0,0,.12)}
+.slot.empty{border-style:dashed;opacity:.55;box-shadow:none}
+.slot.letter{font:700 22px/1 Georgia,"Times New Roman",serif;color:var(--ac)}
+.slot.letter.empty{color:var(--fg);font-weight:400}
+.slot .ic{font-size:24px;line-height:1}
+.slot .nm{position:absolute;left:50%;bottom:-6px;transform:translate(-50%,100%);z-index:15;background:rgba(20,24,32,.88);color:#fff;font-size:12px;padding:2px 8px;border-radius:6px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
+.slot:hover .nm{opacity:1}
+.slot.new{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.4)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.slot.new{animation:none}}
+/* 電梯：按鈕面板 */
+#liftPanel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:40}
+#liftPanel.show{display:flex}
+.lp{width:230px;padding:18px 18px 14px;border-radius:14px;background:linear-gradient(160deg,#dde1e5,#aab1b9 55%,#cbd0d6);border:1px solid #7d858e;box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.7);color:#1b1f24}
+.lp-disp{background:#111;color:#ff8a3d;font:700 30px/1 "Courier New",monospace;text-align:center;letter-spacing:2px;border-radius:6px;padding:10px 0;margin-bottom:14px;box-shadow:inset 0 0 8px rgba(0,0,0,.8);text-shadow:0 0 8px rgba(255,138,61,.8)}
+.lp-btns{display:flex;flex-direction:column;gap:10px}
+.lp .lp-b{display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;cursor:pointer;color:inherit;text-align:left}
+.lp-b i{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:radial-gradient(circle at 35% 30%,#f6f8fa,#b5bcc3);border:2px solid #6f7780;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.lp-b span{font-size:15px}
+.lp-b:hover i{border-color:#ff8a3d}
+.lp-b.cur i{border-color:#ff8a3d;color:#c4511a;box-shadow:0 0 0 3px rgba(255,138,61,.35),0 0 14px rgba(255,138,61,.8)}
+.lp-b.lock{opacity:.45;cursor:not-allowed}
+.lp-b.lock i{background:#9aa0a6;border-color:#80868c}
+.lp-b.lock:hover i{border-color:#80868c}
+.lp .lp-close{margin-top:14px;width:100%;background:#eef0f2;color:#1b1f24;border-color:#7d858e}
+/* 電梯：關門 → 數字跳動 → 叮 → 開門 */
+#lift{position:absolute;inset:2px;z-index:12;display:none;overflow:hidden;border-radius:10px}
+#lift.on{display:block}
+.ld{position:absolute;top:0;bottom:0;width:50%;background:repeating-linear-gradient(90deg,#bcc3ca 0 3px,#b0b7be 3px 6px);transition:transform .7s ease-in-out}
+.ld.l{left:0;transform:translateX(-100%);border-right:2px solid #5d646b}
+.ld.r{right:0;transform:translateX(100%);border-left:2px solid #5d646b}
+#lift.shut .ld{transform:none}
+.lnum{position:absolute;left:50%;top:12%;transform:translateX(-50%);z-index:2;background:#111;color:#ff8a3d;font:700 clamp(22px,4vw,40px)/1 "Courier New",monospace;padding:10px 22px;border-radius:8px;white-space:nowrap;text-shadow:0 0 10px rgba(255,138,61,.8);opacity:0;transition:opacity .3s}
+#lift.shut .lnum{opacity:1}
+.lding{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:2;background:rgba(17,17,17,.85);color:#ff8a3d;font-size:clamp(26px,4.5vw,44px);font-weight:700;padding:8px 24px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.35);opacity:0}
+#lift.ding .lding{animation:ding .9s ease-out}
+@keyframes ding{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}30%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+@media (prefers-reduced-motion:reduce){.ld{transition:none}#lift.ding .lding{animation:none;opacity:1}}
+</style>
+</head>
+<body>
+<div id="app">
+<h1>🔒 社管大樓密室逃脫：Intelligent Technology 期末考</h1>
+<div id="hud"><span id="loc"></span><div id="inv">
+  <div class="grp"><span class="cap" id="lcap">字母</span><div id="letters" class="slots"></div></div>
+  <div class="grp"><span class="cap">背包</span><div id="bag" class="slots"></div></div>
+</div></div>
+<div id="view">
+<div id="stage"></div>
+<div id="dlg"><div id="txt"></div><div id="opts"></div></div>
+<div id="lift"><div class="ld l"></div><div class="ld r"></div><div class="lnum" id="liftNum"></div><div class="lding">叮！</div></div>
+</div>
+</div>
+<div id="pop"><div><p id="popTxt"></p><button id="popBtn">再試一次</button></div></div>
+<div id="zoom"><div class="wb" id="wbTxt"></div><p class="zhint">點任意處關閉</p></div>
+<div id="liftPanel"><div class="lp"><div class="lp-disp" id="lpDisp"></div><div class="lp-btns" id="lpBtns"></div><button class="lp-close" id="lpClose">✕ 離開電梯</button></div></div>
+<script>
+/* ============ 1. 設定區（最常修改） ============ */
+const P = "PhD. John Sum";
+// 三段密碼依取得順序：教授給 M、電腦給 I、影印機給 T
+const PARTS = { prof: "M", pc: "I", copier: "T" };
+const ORDER = ["prof", "pc", "copier"];
+const CODE = "ITM";   // 信箱正確密碼（玩家需自行重新排列取得的字母）
+
+/* ============ 2. 題庫（a = 正確選項，從 0 開始數） ============ */
+const QUIZ = {
+  asp: { q: "下列哪一項不是傳統 ASP（Application Service Provider）主要提供的服務？",
+    o: ["(A) 遠端託管套裝軟體", "(B) 軟體日常維護與更新", "(C) 租賃式線上系統存取", "(D) AI 自主分析與自動決策"], a: 3 },
+  gpt: { q: "根據外界推測 ChatGPT-4 語言模型的參數量約多少？",
+    o: ["(A) 10⁶", "(B) 10⁹", "(C) 10¹²", "(D) 10¹⁵"], a: 2 },
+  infra: { q: "下列哪一項不屬於資訊基礎架構（Information Infrastructure）？",
+    o: ["(A) 雲端資料中心（Data Center）", "(B) 企業內部運行的 SAP / ERP 採購流程審批系統",
+        "(C) 高速光纖網路與 5G 通訊協定", "(D) 串接不同系統傳輸資料的 API 閘道（API Gateway）"], a: 1 },
+};
+
+/* ============ 3. 遊戲狀態 ============ */
+const G = { room: "r319", inv: [], parts: {}, tries: 0, over: false };
+const has = item => G.inv.includes(item);
+
+/* ============ 3b. 電梯樓層（need 回傳 true 才能按；why 是鎖住時的說明） ============ */
+const FLOORS = [
+  { f: "8F", room: "f8",   name: "系所辦公室", need: () => G.parts.prof, why: "8F 的按鈕沒有反應。也許該先找教授談談。" },
+  { f: "3F", room: "r319", name: "319 教室" },
+  { f: "2F", room: "lab",  name: "電腦教室",   need: () => G.parts.prof, why: "2F 的按鈕沒有反應。也許該先找教授談談。" },
+  { f: "1F", room: "gate", name: "大廳",       need: () => has("💳 磁卡"), why: "1F 按鈕旁貼著：「期末考期間，持磁卡者方可下樓。」" },
+];
+
+/* ============ 4. 場景資料（4 處） ============ */
+const ROOMS = {
+  r319: { name: "319 教室", bg: "#d8cfb8", img: "url(img/room319_v3.png)", dim: 0, spots: () => [
+  { l: `💬 和 ${P} 說話`, t: "char", pic: "img/professor.png", x: 65, y: 84, w: 8.5, act: profAct },
+  { l: "🛗 搭電梯", t: "char", pic: "img/elevator_door.png", x: 8.33, y: 90.7, w: 7.29, act: liftAct },  
+  ]},
+  f8: { name: "8F 系所辦公室", bg: "#cfd8b9", img: "url(img/dept_office.png)", dim: 0, spots: () => [
+    { l: "📄 看影印機上的紙", t: "char", pic: "img/printer_paper_8f.png", x: 69.6, y: 43.1, w: 7.1, act: copierAct },
+    { l: "📬 打開信箱", t: "char", pic: "img/mailbox_john_sum.png", x: 31.5, y: 54.3, w: 8.3, act: mailboxAct },
+    { l: "🛗 搭電梯", t: "char", pic: "img/elevator_door.png", x: 8.33, y: 90.7, w: 7.29, act: liftAct },
+  ]},
+  lab: { name: "2F 電腦教室", bg: "#b9cbd8", img: "url(img/computer_lab.png)", dim: 0, spots: () => [
+    { l: "📋 看白板", t: "hit", x: 73.3, y: 43, w: 20, h: 21, act: boardAct },
+    { l: "💻 查看教授的電腦", t: "char", pic: "img/teacher_pc.png", x: 77.6, y: 64.9, w: 12.5, act: pcAct },
+    { l: "🛗 搭電梯", t: "char", pic: "img/elevator_door.png", x: 8.33, y: 90.7, w: 7.29, clip: "inset(-20px -20px 13.8% -20px)", act: liftAct },    
+  ]},
+  gate: { name: "1F 大門", bg: "#c9b9d8", img: "url(img/lobby_1f.png)", dim: 0, spots: () => [
+    { l: "💳 刷磁卡", t: "char", pic: "img/card_reader.png", x: 27.8, y: 76.7, w: 4.5, act: gateAct },
+    { l: "🛗 搭電梯", t: "hit", x: 72, y: 89, w: 16, h: 18, act: liftAct },
+  ]},
+};
+
+/* ============ 5. 劇情與謎題 ============ */
+function profAct() {
+  if (G.parts.prof) return say([`${P}：「密碼和 USB 都給你了，去找線索吧。」`]);
+  say([`${P}：「期末考開始。社管大樓已經鎖上。」`,
+       `${P}：「找到【密碼】與【鑰匙（磁卡）】才能離開。答對我的問題，我給你第一段密碼和一支 USB。」`],
+    () => askQ("asp", () => {
+      G.parts.prof = PARTS.prof; G.inv.push("💾 USB");
+      say([`${P}：「答對了。第一段密碼是「${PARTS.prof}」，USB 拿去。」`, "（取得：第一段密碼、USB）"]); hud();
+    }, () => say([`${P}：「不對，再想想 ASP 到底在做什麼。」`])));
+}
+function boardAct() {
+  zoom([
+    ["10⁶ ≈ MB（百萬）", "blue"],
+    ["10⁹ ≈ GB（十億）", "blue"],
+    ["10¹² ≈ TB（兆）", "blue"],
+    ["Windows 安裝約需 20GB ~ 30GB", "black"],
+  ], () => say(["白板上的字跡，看起來是老師上課時留下的⋯⋯"]));
+}
+function pcAct() {
+  if (!has("💾 USB")) return say(["電腦要求插入 USB 才能啟動考題。"]);
+  if (G.parts.pc) return say(["電腦已解鎖，螢幕留著第二段密碼。"]);
+  say(["你插入 USB，電腦跳出題目："], () => askQ("gpt", () => {
+    G.parts.pc = PARTS.pc; say([`答對！第二段密碼是「${PARTS.pc}」。`]); hud();
+  }, () => say(["答錯，電腦要求重新插入 USB（再點一次電腦）。"])));
+}
+function copierAct() {
+  if (G.parts.copier) return say([`紙背面寫著第三段密碼「${PARTS.copier}」。`]);
+  askQ("infra", () => {
+    G.parts.copier = PARTS.copier; say([`答對！紙上浮現第三段密碼「${PARTS.copier}」。`]); hud();
+  }, () => say(["紙卡住了，再想想什麼才算「基礎架構」。"]));
+}
+function mailboxAct() {
+  if (has("💳 磁卡")) return say(["信箱已經空了。"]);
+  input(`${P} 的信箱上了鎖。請輸入密碼（${CODE.length} 碼）：`, v => {
+    const s = v.toUpperCase();
+    const sorted = x => [...x].sort().join("");
+    if (s === CODE) {
+      G.inv.push("💳 磁卡"); say(["信箱開啟！你拿到一張磁卡。"]); hud(); return;
+    }
+    G.tries++;
+    if (sorted(s) === sorted(CODE)) {
+      const hints = [
+        "❌ 字母都對，但順序不對。",
+        `❌ 信箱上貼著課程標籤：「${P}｜Information Technology Management」。`,
+        "❌ 標籤上的三個英文單字，首字母依序是……？",
+      ];
+      popup(hints[Math.min(G.tries - 1, hints.length - 1)], mailboxAct);
+    } else {
+      popup("❌ 密碼錯誤。提示：用你在大樓裡收集到的字母。", mailboxAct);
+    }
+  });
+}
+function gateAct() {
+  if (!has("💳 磁卡")) return say(["感應器亮紅燈：請刷磁卡。"]);
+  G.over = true;
+  say(["滴！綠燈亮起，大門開了。", `${P}：「恭喜，這學期的學分是你的了。」`, "🎉 通關！"],
+    () => opts([["重新開始", () => location.reload()]]));
+}
+
+/* ============ 6. 引擎層 ============ */
+const $ = id => document.getElementById(id);
+let anchorSpot = null;
+function place(mode) {
+  const d = $("dlg"), s = anchorSpot;
+  d.hidden = false; d.dataset.side = "";
+  d.style.left = d.style.right = d.style.top = "";
+  if (mode === "wide" || !s) { d.className = mode === "wide" ? "wide" : "sys"; return; }
+  d.className = "bubble";
+  const cy = s.t === "char" ? s.y - 15 : s.y;
+  d.style.top = Math.min(Math.max(cy, 20), 75) + "%";
+  const half = (s.w || 8) / 2 + 1.5;
+  if (s.x < 50) { d.style.left = (s.x + half) + "%"; d.dataset.side = "l"; }
+  else { d.style.right = (100 - s.x + half) + "%"; d.dataset.side = "r"; }
+}
+function closeDlg() { $("dlg").hidden = true; }
+function go(r, msg) { G.room = r; anchorSpot = null; render(); if (msg) say([msg]); }
+function render() {
+  const R = ROOMS[G.room], st = $("stage");
+  st.style.background = R.bg; st.innerHTML = "";
+  const layer = (cls, css) => { const d = document.createElement("div"); d.className = "layer " + cls; Object.assign(d.style, css); st.appendChild(d); };
+  if (R.img) layer("bg", { backgroundImage: R.img });
+  if (R.dim) layer("dim", { opacity: R.dim });
+  if (R.fg)  layer("fg",  { backgroundImage: R.fg });
+  R.spots().forEach(s => {
+    const b = document.createElement("div");
+    b.className = "spot " + (s.t || ""); b.style.left = s.x + "%"; b.style.top = s.y + "%";
+            if (s.w) b.style.width = s.w + "%";
+                        if (s.h) b.style.height = s.h + "%";
+                                   b.innerHTML = s.pic ? `<img src="${s.pic}" alt="${s.l}"><span>${s.l}</span>` : s.e ? `<b>${s.e}</b>${s.l}` : `<span>${s.l}</span>`; 
+if (s.clip && s.pic) b.querySelector("img").style.clipPath = s.clip;
+b.onclick = () => { if (G.over) return; anchorSpot = s; s.act(); };
+              st.appendChild(b);
+  });
+  hud();
+}
+const BAG_SIZE = 4;                 // 背包格數
+let seen = { letters: 0, items: 0 }; // 記錄上次顯示的數量，用來判斷哪一格是新拿到的
+function hud() {
+  $("loc").textContent = "📍 " + ROOMS[G.room].name;
+  const got = ORDER.filter(k => G.parts[k]).map(k => G.parts[k]);
+  $("letters").innerHTML = ORDER.map((_, i) => got[i]
+    ? `<div class="slot letter${i >= seen.letters ? " new" : ""}">${got[i]}</div>`
+    : `<div class="slot letter empty">?</div>`).join("");
+  $("lcap").textContent = got.length === ORDER.length ? "字母（順序待解）" : "字母";
+  $("bag").innerHTML = Array.from({ length: Math.max(BAG_SIZE, G.inv.length) }, (_, i) => {
+    const it = G.inv[i];
+    if (!it) return `<div class="slot empty"></div>`;
+    const [ic, ...nm] = it.split(" ");
+    return `<div class="slot${i >= seen.items ? " new" : ""}"><span class="ic">${ic}</span><span class="nm">${nm.join(" ")}</span></div>`;
+  }).join("");
+  seen = { letters: got.length, items: G.inv.length };
+}
+function opts(list) {
+  const o = $("opts"); o.innerHTML = "";
+  list.forEach(([t, f]) => { const b = document.createElement("button"); b.textContent = t; b.onclick = f; o.appendChild(b); });
+}
+function say(lines, done) {
+  let i = 0;
+    const step = () => { place("bubble"); $("txt").textContent = lines[i]; i++;
+           opts(i < lines.length ? [["繼續 ▸", step]] : done ? [["繼續 ▸", done]] : [["關閉 ✕", closeDlg]]); };
+  step();
+}
+function ask(q, choices, ans, ok, bad) {place("wide");
+  $("txt").textContent = q;
+  opts(choices.map((c, i) => [c, () => { opts([]); i === ans ? ok() : bad(); }]));
+}
+function askQ(id, ok, bad) { const Q = QUIZ[id]; ask(Q.q, Q.o, Q.a, ok, bad); }
+function input(q, cb) {place("wide");
+  $("txt").textContent = q;
+  const o = $("opts"); o.innerHTML = "";
+  const i = document.createElement("input"); i.maxLength = 8; i.size = 10;
+  const b = document.createElement("button"); b.textContent = "確定";
+  b.onclick = () => { o.innerHTML = ""; cb(i.value.trim()); };
+  o.append(i, b); i.focus();
+}
+function popup(msg, done) {
+  $("popTxt").textContent = msg;
+  $("pop").classList.add("show");
+  $("popBtn").onclick = () => {
+    $("pop").classList.remove("show");
+    if (done) done();
+  };
+}
+
+function zoom(lines, done) {
+  const box = $("wbTxt"); box.innerHTML = "";
+  lines.forEach(([t, c]) => { const d = document.createElement("div"); d.className = "ln " + (c || "blue"); d.textContent = t; box.appendChild(d); });
+  $("zoom").classList.add("show");
+  $("zoom").onclick = () => { $("zoom").classList.remove("show"); if (done) done(); };
+}
+function choose(q, list) { $("txt").textContent = q; opts(list); }
+
+/* ============ 6b. 電梯 ============ */
+let audio = null;
+function unlockAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} }
+function ding() {
+  if (!audio) return;
+  [[1318.5, 0], [1046.5, 0.2]].forEach(([hz, t]) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t0 = audio.currentTime + t;
+    o.type = "sine"; o.frequency.value = hz;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.2);
+    o.connect(g); g.connect(audio.destination); o.start(t0); o.stop(t0 + 1.3);
+  });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function closeLift() { $("liftPanel").classList.remove("show"); }
+function liftAct() {
+  closeDlg();
+  const cur = FLOORS.find(F => F.room === G.room);
+  $("lpDisp").textContent = cur ? cur.f : "--";
+  $("lpBtns").innerHTML = "";
+  FLOORS.forEach(F => {
+    const ok = !F.need || F.need(), here = F === cur;
+    const b = document.createElement("button");
+    b.className = "lp-b" + (here ? " cur" : "") + (ok ? "" : " lock");
+    b.innerHTML = `<i>${F.f}</i><span>${ok ? "" : "🔒 "}${F.name}${here ? "（目前）" : ""}</span>`;
+    b.onclick = () => {
+      if (here) return;
+      closeLift();
+      if (!ok) return say([F.why]);
+      unlockAudio(); ride(cur, F);
+    };
+    $("lpBtns").appendChild(b);
+  });
+  $("liftPanel").classList.add("show");
+}
+$("lpClose").onclick = closeLift;
+$("liftPanel").onclick = e => { if (e.target.id === "liftPanel") closeLift(); };
+async function ride(from, to) {
+  const L = $("lift"), n = $("liftNum");
+  let f = parseInt(from ? from.f : to.f);
+  const z = parseInt(to.f), step = z > f ? 1 : -1, arrow = step > 0 ? "▲" : "▼";
+  n.textContent = arrow + " " + f + "F";
+  L.className = "on"; await wait(30);
+  L.classList.add("shut"); await wait(800);
+  while (f !== z) { f += step; await wait(320); n.textContent = (f === z ? "" : arrow + " ") + f + "F"; }
+  await wait(250);
+  ding(); L.classList.add("ding");
+  G.room = to.room; anchorSpot = null; render();
+  await wait(500);
+  L.classList.remove("shut"); await wait(750);
+  L.className = "";
+  say([`電梯門打開，你來到 ${to.f} ${to.name}。`]);
+}
+/* ============ 7. 啟動 ============ */
+render();
+say([`期末考當天，${P}走進 319 教室：「從現在起，社管大樓封鎖。」`, "點擊場景中的物件開始調查，先和教授談談。"]);
+</script>
+</body>
+</html>
